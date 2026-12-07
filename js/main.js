@@ -36,121 +36,279 @@ document.querySelector('#dd > button').onclick=e=>{ if(innerWidth<=900) document
 
 /* =================================================================
    ESTANQUE KOI
-   Cada koi es una cadena de 15 círculos ("koiCoil") que siguen a la
-   cabeza a lo largo de una trayectoria paramétrica:
-   el koi rojo y el koi tinta nadan en círculo alrededor del logo, en
-   fases opuestas (como un yin‑yang que se persigue).
+   Dos koi kohaku (blanco con manchas rojas) nadan en círculo alrededor
+   del logo, en fases opuestas. Se dibujan en <canvas>:
+   - el cuerpo se curva siguiendo la trayectoria y ondula al nadar
+     (la onda crece hacia la cola);
+   - cola en forma de mariposa, aletas pectorales en abanico que remolean
+     y aletas pélvicas pequeñas;
+   - las manchas rojas se recortan dentro de la silueta.
+   El agua es una ecuación de onda en una malla de baja resolución:
+   al hacer clic (o arrastrar) caen gotas y las ondas se propagan.
    ================================================================= */
 (()=>{
-  const hero=document.getElementById('hero');
   const pond=document.getElementById('pond');
-  const layer=document.getElementById('koiLayer');
+  const cv=document.getElementById('koiCanvas');
+  const off=document.getElementById('waterCanvas');   // malla del agua; el navegador la escala
+  const ctx=cv.getContext('2d');
   const logo=document.getElementById('pondLogo');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const N=15;
-  // grosor de cada segmento, de la cabeza (0) a la cola (14)
-  const SCALE=[1.35,1.7,1.92,2.02,2.05,2.02,1.95,1.82,1.65,1.45,1.25,1.05,.9,.78,.68];
+  const TAU=Math.PI*2;
+  const RED='#EE0F1C', WHITE='#FFFDFB';
 
-  const R='#F2000F', K='#17171B';
-  const species=[
-    { // Rojo — color de la marca
-      name:'aka', body:Array(N).fill(R), hi:'rgba(255,255,255,.95)', fin:'rgba(242,0,15,.55)',
-      shadow:'rgba(0,0,0,.22)', depth:1, phase:0, eye:'#111'
-    },
-    { // Tinta (sumi) con cabeza roja (tancho)
-      name:'sumi', body:[R,K,K,K,K,K,K,K,K,K,K,K,K,K,K], hi:'rgba(255,255,255,.55)', fin:'rgba(23,23,27,.45)',
-      shadow:'rgba(0,0,0,.22)', depth:1, phase:Math.PI, eye:'#fff'
-    }
+  // Manchas rojas de cada koi, en coordenadas del cuerpo (largo = 1):
+  // [x desde la nariz, desplazamiento lateral, radio a lo largo, radio a lo ancho, semilla]
+  const KOI=[
+    { phase:0, wob:1,
+      patches:[[0.16,0.0,0.075,0.07,1],[0.38,0.035,0.10,0.085,2],[0.58,-0.03,0.085,0.075,3],[0.74,0.01,0.05,0.04,4]] },
+    { phase:Math.PI, wob:-1,
+      patches:[[0.17,0.015,0.065,0.06,5],[0.33,-0.04,0.075,0.08,6],[0.50,0.03,0.11,0.08,7],[0.70,-0.01,0.06,0.045,8]] }
   ];
 
-  let W0=0,H0=0,cx=0,cy=0,orbitR=0,coil=14,logoSize=300;
+  let W=0,H=0,dpr=1,cx=0,cy=0,logoSize=300,R=240,L=220;
 
-  function layout(){
-    W0=pond.clientWidth; H0=pond.clientHeight;
-    const mobile=W0<=900;
-    if(mobile){
-      cx=W0/2; cy=H0*0.5;
-      logoSize=Math.min(180,W0*0.42,H0*0.4);
-    }else{
-      cx=W0*0.68; cy=H0*0.53;
-      logoSize=Math.min(320,Math.min(W0*0.22,H0*0.38));
+  /* ---------- agua: malla y ecuación de onda ---------- */
+  const CELL=4;
+  let gw=0,gh=0,cur,prev,damp,img,octx,waterOn=false;
+  function allocWater(){
+    gw=Math.ceil(W/CELL)+2; gh=Math.ceil(H/CELL)+2;
+    cur=new Float32Array(gw*gh); prev=new Float32Array(gw*gh); damp=new Float32Array(gw*gh);
+    // bordes que absorben las ondas (sin rebotes en las orillas del lienzo)
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){
+      const e=Math.min(x,y,gw-1-x,gh-1-y), s=Math.min(1,e/14);
+      damp[y*gw+x]=0.99*(0.86+0.14*s*s*(3-2*s));
     }
-    orbitR=logoSize*0.86;
-    coil=Math.max(9,logoSize/15);
+    off.width=gw; off.height=gh;
+    off.style.width=gw*CELL+'px'; off.style.height=gh*CELL+'px';
+    off.style.left=off.style.top=-CELL+'px';
+    octx=off.getContext('2d'); img=octx.createImageData(gw,gh);
+    waterOn=false;
+  }
+  function drop(x,y,amp,rad){
+    const gx=x/CELL+1, gy=y/CELL+1, r=Math.ceil(rad);
+    for(let j=-r;j<=r;j++) for(let i=-r;i<=r;i++){
+      const X=Math.round(gx)+i, Y=Math.round(gy)+j;
+      if(X<1||Y<1||X>=gw-1||Y>=gh-1) continue;
+      const d=Math.hypot(i,j)/rad; if(d>1) continue;
+      cur[Y*gw+X]+=amp*0.5*(1+Math.cos(Math.PI*d));
+    }
+    waterOn=true;
+  }
+  function stepWater(){
+    let energy=0;
+    for(let y=1;y<gh-1;y++){
+      let k=y*gw+1;
+      for(let x=1;x<gw-1;x++,k++){
+        const n=(cur[k-1]+cur[k+1]+cur[k-gw]+cur[k+gw])*0.5-prev[k];
+        const v=n*damp[k]; prev[k]=v; energy+=v<0?-v:v;
+      }
+    }
+    const t=cur; cur=prev; prev=t;
+    if(energy<gw*gh*0.0004){ cur.fill(0); prev.fill(0); waterOn=false; octx.clearRect(0,0,gw,gh); }
+  }
+  function drawWater(){
+    const d=img.data;
+    for(let y=1;y<gh-1;y++){
+      let k=y*gw+1, p=k*4;
+      for(let x=1;x<gw-1;x++,k++,p+=4){
+        const s=(cur[k-1]-cur[k+1])*0.7+(cur[k-gw]-cur[k+gw])*0.9;   // luz desde arriba a la izquierda
+        if(s>0){ d[p]=255;d[p+1]=255;d[p+2]=255; d[p+3]=Math.min(220,s*40); }
+        else   { d[p]=40; d[p+1]=70; d[p+2]=100; d[p+3]=Math.min(120,-s*26); }
+      }
+    }
+    octx.putImageData(img,0,0);
+  }
+
+  /* ---------- tamaño y posición ---------- */
+  function layout(){
+    W=pond.clientWidth; H=pond.clientHeight;
+    dpr=Math.min(2,window.devicePixelRatio||1);
+    cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+    cv.style.width=W+'px'; cv.style.height=H+'px';
+    if(W<=900){ cx=W/2; cy=H*0.5; logoSize=Math.min(180,W*0.42,H*0.4); }
+    else{ cx=W*0.68; cy=H*0.53; logoSize=Math.min(320,W*0.22,H*0.38); }
+    R=logoSize*0.8; L=logoSize*0.74;
     logo.style.width=logo.style.height=logoSize+'px';
     logo.style.left=cx+'px'; logo.style.top=cy+'px';
-    koi.forEach(k=>k.el.style.setProperty('--s',coil+'px'));
+    allocWater();
   }
 
-  // Trayectorias. t en radianes; devuelve {x,y}
-  function P(sp,t){
-    // círculo que "respira" para que los dos peces se crucen y se alejen
-    const wob = sp.name==='aka' ? Math.sin(2*t)*0.10 + Math.sin(5*t)*0.03
-                                : -Math.sin(2*t)*0.10 + Math.sin(3*t+1)*0.035;
-    const r=orbitR*(1+wob);
-    return {x:cx+Math.cos(t)*r, y:cy+Math.sin(t)*r*0.92};
+  /* ---------- trayectoria: un círculo que "respira" ---------- */
+  function path(k,th){
+    const s=KOI[k].wob;
+    const r=R*(1+s*0.09*Math.sin(2*th)+0.03*Math.sin(5*th+k));
+    return [cx+Math.cos(th)*r, cy+Math.sin(th)*r*0.92];
   }
 
-  const koi=species.map(sp=>{
-    const el=document.createElement('div'); el.className='koi koi-'+sp.name;
-    el.style.filter=`drop-shadow(${coil*1.6*sp.depth}px ${coil*1.9*sp.depth}px ${4*sp.depth}px ${sp.shadow})`;
-    el.style.zIndex=2;
-    const segs=[];
-    for(let i=N-1;i>=0;i--){ // la cola se pinta primero, la cabeza encima
-      const c=document.createElement('div'); c.className='c';
-      const col=sp.body[i];
-      c.style.background=col;
-      c.style.boxShadow=`calc(var(--s) / -2) calc(var(--s) / -10) 0 ${sp.hi} inset`;
-      if(i===3){ ['l','r'].forEach(s=>{const f=document.createElement('i');f.className='fin '+s;f.style.background=sp.fin;c.appendChild(f)}); }
-      if(i===10){ ['l','r'].forEach(s=>{const f=document.createElement('i');f.className='fin '+s;f.style.background=sp.fin;f.style.transform='scale(.6)';f.style.animationDuration='1300ms';c.appendChild(f)}); }
-      if(i===N-1){ const t=document.createElement('i'); t.className='tail'; t.style.background=sp.fin; c.appendChild(t); }
-      if(i===0){ ['a','b'].forEach(s=>{const e=document.createElement('i');e.className='eye '+s;e.style.background=sp.eye;c.appendChild(e)}); }
-      el.appendChild(c); segs[i]=c;
+  /* ---------- geometría del koi ---------- */
+  const halfW=x=>{                     // medio ancho del cuerpo (en largos)
+    if(x<0.105){ const q=(0.105-x)/0.105; return 0.1*Math.sqrt(Math.max(0,1-q*q)); }
+    if(x<0.36) return 0.1+0.025*(x-0.105)/0.255;
+    return 0.125+(0.028-0.125)*Math.min(1,(x-0.36)/0.47);
+  };
+  const OMEGA=0.16;                    // rad/s alrededor del logo
+  // Punto del lomo a la distancia x de la nariz: [px,py, nx,ny (izquierda), tx,ty (hacia la cola)]
+  function spine(f,x){
+    const th=f.th - x*L/R;
+    const a=path(f.k,th), b=path(f.k,th-0.004);
+    let tx=b[0]-a[0], ty=b[1]-a[1]; const m=Math.hypot(tx,ty)||1; tx/=m; ty/=m;
+    const nx=-ty, ny=tx;
+    // onda de nado: pequeña en la cabeza, grande en la cola
+    const U=f.amp*(0.02+0.075*x*x)*Math.sin(TAU*0.95*x-f.tail)*L;
+    return [a[0]+nx*U, a[1]+ny*U, nx, ny, tx, ty];
+  }
+  const at=(s,x,y)=>[s[0]+s[2]*y*L, s[1]+s[3]*y*L];
+
+  function bodyPath(f){
+    const n=34, left=[], right=[];
+    for(let i=0;i<=n;i++){
+      const x=0.86*i/n, s=spine(f,x), w=halfW(x)*0.95;
+      left.push(at(s,x,w)); right.push(at(s,x,-w));
     }
-    layer.appendChild(el);
-    return {sp,el,segs};
-  });
+    const pts=left.concat(right.reverse());
+    const p=new Path2D(); p.moveTo(pts[0][0],pts[0][1]);
+    for(let i=1;i<pts.length;i++){
+      const a=pts[i], b=pts[(i+1)%pts.length];
+      p.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2);
+    }
+    p.closePath(); return p;
+  }
+  function tailPath(f){
+    // cola de mariposa: dos lóbulos y una muesca al centro
+    const n=12, left=[], right=[], U=0.44;
+    for(let i=0;i<=n;i++){
+      const u=-0.03+(U+0.03)*i/n, s=spine(f,0.8+u), w=0.024+0.4*Math.max(u,0)*(1-0.35*u/U);
+      left.push(at(s,0,w)); right.push(at(s,0,-w));
+    }
+    const notch=spine(f,0.8+U*0.62), mid=spine(f,0.8+U*0.9);
+    const p=new Path2D(); p.moveTo(left[0][0],left[0][1]);
+    for(let i=1;i<left.length;i++) p.lineTo(left[i][0],left[i][1]);
+    p.quadraticCurveTo(...at(mid,0,0.05), notch[0],notch[1]);
+    p.quadraticCurveTo(...at(mid,0,-0.05), right[n][0],right[n][1]);
+    for(let i=n-1;i>=0;i--) p.lineTo(right[i][0],right[i][1]);
+    p.closePath(); return {p,left,right};
+  }
+  // aleta en abanico: cápsula desigual desde la raíz
+  function finPath(f,x,y,ang,len,r0,r1){
+    const s=spine(f,x), root=at(s,x,y);
+    const dx=s[4]*Math.cos(ang)+s[2]*Math.sin(ang), dy=s[5]*Math.cos(ang)+s[3]*Math.sin(ang);
+    const tip=[root[0]+dx*len*L, root[1]+dy*len*L];
+    const a=Math.atan2(dy,dx), p=new Path2D();
+    p.arc(root[0],root[1],r0*L,a+Math.PI/2,a-Math.PI/2);
+    p.arc(tip[0],tip[1],r1*L,a-Math.PI/2,a+Math.PI/2);
+    p.closePath(); return {p,root,tip};
+  }
+  function blob(f,[x,y,rx,ry,seed]){
+    const s=spine(f,x), c=at(s,x,y), p=new Path2D(), n=28;
+    for(let i=0;i<=n;i++){
+      const a=TAU*i/n, k=1+0.14*Math.sin(3*a+seed*1.7)+0.08*Math.sin(5*a+seed);
+      const u=Math.cos(a)*rx*k*L, v=Math.sin(a)*ry*k*L;
+      const X=c[0]+s[4]*u+s[2]*v, Y=c[1]+s[5]*u+s[3]*v;
+      i?p.lineTo(X,Y):p.moveTo(X,Y);
+    }
+    p.closePath(); return p;
+  }
+
+  // sombra en el fondo del estanque: se dibuja una sola vez por pez con la silueta completa
+  // (la silueta se pinta fuera del lienzo y sólo su sombra cae dentro)
+  function dropShadow(parts){
+    const sil=new Path2D(); for(const p of parts) sil.addPath(p);
+    const FAR=10000;
+    ctx.save();
+    ctx.shadowColor='rgba(20,30,40,.18)'; ctx.shadowBlur=9*dpr;
+    ctx.shadowOffsetX=(FAR+L*0.07)*dpr; ctx.shadowOffsetY=L*0.09*dpr;
+    ctx.translate(-FAR,0); ctx.fillStyle='#000'; ctx.fill(sil);
+    ctx.restore();
+  }
+  const FIN='rgba(255,246,243,.9)', FIN_EDGE='rgba(160,60,60,.18)';
+
+  function drawFin(fp,rays){
+    ctx.fillStyle=FIN; ctx.fill(fp.p);
+    ctx.save(); ctx.clip(fp.p);
+    ctx.strokeStyle='rgba(200,90,90,.18)'; ctx.lineWidth=Math.max(0.6,L*0.004);
+    for(let i=0;i<rays;i++){                 // radios de la aleta
+      const t=(i+0.5)/rays-0.5;
+      ctx.beginPath(); ctx.moveTo(fp.root[0],fp.root[1]);
+      const dx=fp.tip[0]-fp.root[0], dy=fp.tip[1]-fp.root[1];
+      ctx.lineTo(fp.tip[0]-dy*t*0.9, fp.tip[1]+dx*t*0.9); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle=FIN_EDGE; ctx.lineWidth=1; ctx.stroke(fp.p);
+  }
+
+  function drawKoi(f){
+    const tp=tailPath(f), body=bodyPath(f);
+    const pel=[1,-1].map(sd=>finPath(f,0.52,0.04*sd,0.6*sd,0.1,0.012,0.032));
+    const pec=[1,-1].map(sd=>finPath(f,0.24,0.07*sd,(0.95+0.3*Math.sin(f.fin+(sd>0?0:0.7)))*sd,0.17,0.016,0.058));
+    dropShadow([tp.p,body,...pel.map(x=>x.p),...pec.map(x=>x.p)]);
+    // cola
+    ctx.fillStyle=FIN; ctx.fill(tp.p);
+    ctx.save(); ctx.clip(tp.p);
+    ctx.strokeStyle='rgba(200,90,90,.16)'; ctx.lineWidth=Math.max(0.6,L*0.004);
+    const base=spine(f,0.8);
+    for(const side of [tp.left,tp.right]) for(let i=2;i<side.length;i++){
+      ctx.beginPath(); ctx.moveTo(base[0],base[1]); ctx.lineTo(side[i][0],side[i][1]); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle=FIN_EDGE; ctx.lineWidth=1; ctx.stroke(tp.p);
+    // aletas pélvicas y pectorales (remolean a destiempo)
+    pel.forEach(p=>drawFin(p,4));
+    pec.forEach(p=>drawFin(p,7));
+    // cuerpo
+    ctx.fillStyle=WHITE; ctx.fill(body);
+    ctx.save(); ctx.clip(body);
+    ctx.fillStyle=RED;
+    for(const pt of KOI[f.k].patches) ctx.fill(blob(f,pt));
+    // volumen: bordes un poco más oscuros y brillo sobre el lomo
+    ctx.strokeStyle='rgba(90,20,20,.13)'; ctx.lineWidth=L*0.07; ctx.stroke(body);
+    ctx.strokeStyle='rgba(90,20,20,.08)'; ctx.lineWidth=L*0.13; ctx.stroke(body);
+    ctx.beginPath();
+    for(let i=0;i<=16;i++){ const s=spine(f,0.08+0.62*i/16); i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1]); }
+    ctx.lineCap='round'; ctx.strokeStyle='rgba(255,255,255,.28)'; ctx.lineWidth=L*0.05; ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle='rgba(120,40,40,.14)'; ctx.lineWidth=1; ctx.stroke(body);
+    // ojos
+    ctx.fillStyle='#141418';
+    for(const sd of [1,-1]){ const s=spine(f,0.09), e=at(s,0.09,0.068*sd); ctx.beginPath(); ctx.arc(e[0],e[1],L*0.018,0,TAU); ctx.fill(); }
+  }
+
+  /* ---------- bucle ---------- */
+  const fish=KOI.map((k,i)=>({k:i,th:0,tail:0,fin:0,amp:1}));
+  let start=performance.now(), visible=true, last=start;
+  function frame(now){
+    const T=(reduce?6000:now-start)/1000;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,W,H);
+    fish.forEach((f,i)=>{
+      f.th=OMEGA*T+KOI[i].phase;
+      f.tail=TAU*1.25*T+i*Math.PI;          // golpe de cola ~1.25 Hz
+      f.fin=TAU*0.55*T+i*1.7;
+      f.amp=0.95;
+      drawKoi(f);
+    });
+    if(waterOn){ stepWater(); if(waterOn) drawWater(); }
+    if(!reduce && visible) requestAnimationFrame(frame);
+  }
 
   layout();
-  addEventListener('resize',layout);
-
-  // velocidad angular aproximada para que la velocidad lineal sea constante
-  const ORBIT_SPEED=0.20;   // rad/s
-  const LAG_PX=0.3;         // separación entre segmentos (en "coils")
-
-  let start=performance.now();
-  function frame(now){
-    const T=(reduce?4000:now-start)/1000;
-    koi.forEach(k=>{
-      const sp=k.sp;
-      const dt=(coil*LAG_PX)/(orbitR*ORBIT_SPEED);   // retraso temporal entre segmentos
-      for(let i=0;i<N;i++){
-        const t=(T-i*dt)*ORBIT_SPEED + sp.phase;
-        const a=P(sp,t), b=P(sp,t-0.002);
-        const ang=Math.atan2(a.y-b.y,a.x-b.x);
-        k.segs[i].style.transform=`translate(${a.x}px,${a.y}px) rotate(${ang}rad) scale(${SCALE[i]})`;
-      }
-    });
-    if(!reduce) requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-
-  /* ---- ondas en el agua ---- */
-  function ripple(x,y,size,red){
-    const r=document.createElement('span'); r.className='ripple'+(red?' red':'');
-    r.style.left=x+'px'; r.style.top=y+'px'; r.style.width=r.style.height=size+'px';
-    document.getElementById('pond').appendChild(r);
-    setTimeout(()=>r.remove(),4600);
-  }
+  let rs=0; addEventListener('resize',()=>{ cancelAnimationFrame(rs); rs=requestAnimationFrame(()=>{ layout(); if(reduce) frame(performance.now()); }); });
   if(!reduce){
-    // el logo emite ondas suaves, como una gota sobre el estanque
-    const drop=()=>{ ripple(cx,cy,logoSize*2.6,true); setTimeout(()=>ripple(cx,cy,logoSize*2.1,false),500); };
-    drop(); setInterval(drop,5200);
+    new IntersectionObserver(es=>{
+      const v=es[0].isIntersecting;
+      if(v&&!visible){ visible=true; requestAnimationFrame(frame); } else visible=v;
+    }).observe(pond);
+    // gotas al tocar el agua, y una estela al arrastrar
+    let down=false, lx=0, ly=0;
+    const pos=e=>{ const r=pond.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; };
     pond.addEventListener('pointerdown',e=>{
       if(e.target.closest('a,button')) return;
-      const r=pond.getBoundingClientRect();
-      const x=e.clientX-r.left,y=e.clientY-r.top;
-      ripple(x,y,160,false); setTimeout(()=>ripple(x,y,110,true),180);
+      down=true; [lx,ly]=pos(e); drop(lx,ly,20,3.4);
     });
+    pond.addEventListener('pointermove',e=>{
+      if(!down) return; const [x,y]=pos(e);
+      if(Math.hypot(x-lx,y-ly)>14){ drop(x,y,5,2.2); lx=x; ly=y; }
+    });
+    addEventListener('pointerup',()=>down=false);
   }
+  requestAnimationFrame(frame);
 })();
