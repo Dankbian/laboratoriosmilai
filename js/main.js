@@ -371,3 +371,117 @@ document.querySelector('#dd > button').onclick=e=>{ if(innerWidth<=900) document
   document.fonts&&document.fonts.ready.then(place);
   go(0);
 })();
+
+/* =========================================================
+   CONTACTO: formulario + matraces (GSAP)
+   ========================================================= */
+(function(){
+  const form=document.getElementById('cForm');
+  if(!form) return;
+  const terms=document.getElementById('fTerms');
+  const btns=form.querySelectorAll('.btn-grid');
+  const done=document.getElementById('cDone');
+  const fields=[...form.querySelectorAll('input:not([type=checkbox]),select,textarea')];
+
+  const sync=()=>btns.forEach(b=>b.disabled=!terms.checked);
+  terms.addEventListener('change',sync); sync();
+  fields.forEach(f=>f.addEventListener('input',()=>{ if(f.checkValidity()) f.classList.remove('bad'); }));
+
+  /* ---- Matraces ---- */
+  const g=window.gsap;
+  const she=document.getElementById('flaskShe'), he=document.getElementById('flaskHe');
+  const heart=document.querySelector('.lab-heart');
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let isOnAction=false;
+  const parts=f=>({el:f,eyes:f.querySelectorAll('.eye-l,.eye-r'),mouth:f.querySelector('.mouth'),open:f.querySelector('.mouth-open'),bub:f.querySelectorAll('.bubbles rect')});
+  const P=g&&she&&he?[parts(she),parts(he)]:[];
+  if(P.length){ g.set([she,he],{transformOrigin:'50% 100%'}); P.forEach(p=>g.set([...p.eyes,p.open],{transformOrigin:'50% 50%'})); }
+
+  function bubbles(tl,p,at){
+    p.bub.forEach((b,i)=>{
+      const x=16+Math.random()*18, sz=.6+Math.random()*.9;
+      tl.fromTo(b,{attr:{x,y:44,width:sz,height:sz},opacity:1},
+        {attr:{x:x+Math.random()*2-1,y:31+Math.random()*6},opacity:0,duration:.9+Math.random()*.6,ease:'power1.out'},at+i*.06);
+    });
+  }
+  function look(){
+    if(!P.length||isOnAction||reduce) return;
+    isOnAction=true;
+    const tl=g.timeline({onComplete:()=>{isOnAction=false;}});
+    P.forEach((p,i)=>{
+      const d=i*.12;
+      tl.to(p.el,{scaleY:.88,scaleX:1.06,duration:.14,ease:'power2.in'},d)
+        .to(p.el,{y:-22,scaleY:1.08,scaleX:.95,duration:.26,ease:'power2.out'},d+.14)
+        .to(p.el,{y:0,scaleY:1,scaleX:1,duration:.5,ease:'bounce.out'},d+.4)
+        .to(p.eyes,{scale:1.6,duration:.18},d+.1)
+        .set(p.mouth,{opacity:0},d+.1).set(p.open,{opacity:1,scale:1.2},d+.1)
+        .to(p.eyes,{scaleY:.15,duration:.08,yoyo:true,repeat:1},d+.95)
+        .to(p.eyes,{scale:1,duration:.25},d+1.15)
+        .set(p.open,{opacity:0},d+1.15).set(p.mouth,{opacity:1},d+1.15);
+      bubbles(tl,p,d+.2);
+    });
+  }
+  function kiss(){
+    if(!P.length||reduce) return;
+    P.forEach(p=>g.killTweensOf([p.el,p.eyes,p.mouth,p.open,p.bub])); g.killTweensOf(heart); g.set(P.map(p=>p.el),{y:0,scaleX:1,scaleY:1}); isOnAction=true;
+    const [s,h]=P;
+    const tl=g.timeline({onComplete:()=>{isOnAction=false;}});
+    tl.to(s.el,{x:10,rotation:14,duration:.45,ease:'back.out(2)'},0)
+      .to(h.el,{x:-10,rotation:-14,duration:.45,ease:'back.out(2)'},0)
+      .to([s.eyes,h.eyes],{scaleY:.12,duration:.15},.25)
+      .set([s.mouth,h.mouth],{opacity:0},.3).set([s.open,h.open],{opacity:1,scale:.6},.3)
+      .fromTo(heart,{opacity:0,scale:0,y:10},{opacity:1,scale:1.25,y:-14,duration:.5,ease:'back.out(3)'},.45)
+      .to(heart,{scale:1,duration:.25,yoyo:true,repeat:3},.95)
+      .to(heart,{opacity:0,y:-40,duration:.6},2)
+      .to([s.el,h.el],{x:0,rotation:0,duration:.6,ease:'elastic.out(1,.5)'},2.1)
+      .to([s.eyes,h.eyes],{scaleY:1,duration:.2},2.1)
+      .set([s.open,h.open],{opacity:0},2.1).set([s.mouth,h.mouth],{opacity:1},2.1);
+    bubbles(tl,s,.4); bubbles(tl,h,.5);
+  }
+  [she,he].forEach(f=>{ if(!f) return;
+    f.addEventListener('click',look);
+    f.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();look();} });
+  });
+  fields.forEach(f=>f.addEventListener('input',look));
+
+  /* ---- Envío (demo: no se manda nada) ---- */
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const bad=fields.filter(f=>!f.checkValidity());
+    fields.forEach(f=>f.classList.toggle('bad',bad.includes(f)));
+    if(bad.length){ bad[0].focus(); return; }
+    const n=document.getElementById('fNombre').value.trim().split(/\s+/)[0];
+    document.getElementById('cName').textContent=n?', '+n:'';
+    done.hidden=false;
+    kiss();
+  });
+  form.addEventListener('reset',()=>{ fields.forEach(f=>f.classList.remove('bad')); setTimeout(sync); });
+  document.getElementById('cAgain').addEventListener('click',()=>{ form.reset(); done.hidden=true; });
+})();
+
+/* =========================================================
+   BLOG: filtros por tema y copiar enlace
+   ========================================================= */
+(function(){
+  const grid=document.getElementById('bGrid');
+  if(grid){
+    const btns=[...document.querySelectorAll('.b-filters .chip')];
+    const cards=[...grid.querySelectorAll('.post')];
+    const count=document.getElementById('bCount'), empty=document.getElementById('bEmpty');
+    btns.forEach(b=>b.addEventListener('click',()=>{
+      const f=b.dataset.f; let n=0;
+      btns.forEach(x=>{const on=x===b; x.classList.toggle('is-on',on); x.setAttribute('aria-pressed',on);});
+      cards.forEach(c=>{
+        const show=f==='all'||c.dataset.cat===f;
+        c.classList.toggle('is-hidden',!show);
+        c.classList.remove('pop');
+        if(show){ n++; c.classList.add('on'); void c.offsetWidth; c.classList.add('pop'); }
+      });
+      count.textContent=n; empty.hidden=n>0;
+    }));
+  }
+  document.querySelectorAll('.b-copy').forEach(b=>b.addEventListener('click',()=>{
+    const done=()=>{ b.textContent='¡Copiado!'; b.classList.add('ok'); setTimeout(()=>{b.textContent='Copiar enlace'; b.classList.remove('ok');},1800); };
+    if(navigator.clipboard) navigator.clipboard.writeText(b.dataset.url).then(done,done); else done();
+  }));
+})();
