@@ -48,7 +48,8 @@
 <!-- ====================== HERO: ESTANQUE KOI ====================== -->
 <section class="hero" id="hero">
   <div class="pond" id="pond">
-    <div class="koi-layer" id="koiLayer"></div>
+    <canvas class="koi-canvas" id="koiCanvas" aria-hidden="true"></canvas>
+    <canvas class="water-canvas" id="waterCanvas" aria-hidden="true"></canvas>
     <a href="nosotros.html" class="pond-logo" id="pondLogo" aria-label="Laboratorios Milai"><img src="assets/logo-milai.png" alt="Logotipo Laboratorios Milai 未来"></a>
   </div>
 
@@ -90,29 +91,62 @@
 </section>
 
 <!-- ====================== SERVICIOS ====================== -->
-<section class="sec" id="servicios">
+<section class="sec section-services" id="servicios">
   <div class="wrap">
-    <div class="sec-head rv">
-      <div>
-        <div class="kicker"><span class="jp">サービス</span> Servicios</div>
-        <h2>Análisis y muestreo<br>para cada industria</h2>
-      </div>
+    <div class="svc-header rv">
+      <div class="kicker"><span class="jp">サービス</span> Servicios</div>
+      <h2 class="title">Análisis y <span>muestreo</span></h2>
       <p>Agua, alimentos, industria agropecuaria, suelos y residuos peligrosos. Resultados confiables, el mejor precio y tiempos de entrega competitivos.</p>
     </div>
-
     <div class="services">
-      <a href="servicios/analisis-de-aguas.html" class="svc rv"><span class="num">01</span><div class="kanji">水<small>MIZU</small></div><h3>Análisis de aguas</h3><p>Agua potable, purificada, hielo, pozos, residuales, albercas, spa y pruebas hidrostáticas.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/analisis-de-alimentos.html" class="svc rv"><span class="num">02</span><div class="kanji">食<small>SHOKU</small></div><h3>Análisis de alimentos</h3><p>Materia prima, producto crudo y terminado, harinas, bebidas preparadas y envasadas.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/monitoreo-microbiologico.html" class="svc rv"><span class="num">03</span><div class="kanji">菌<small>KIN</small></div><h3>Monitoreo microbiológico</h3><p>Análisis microbiológicos que contribuyen al aseguramiento de la inocuidad de tus productos.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/muestras-de-suelos.html" class="svc rv"><span class="num">04</span><div class="kanji">土<small>TSUCHI</small></div><h3>Análisis de suelos agrícolas</h3><p>Condición física, química y/o biológica de suelos agrícolas para mejorar tus cultivos.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/analisis-de-lodos.html" class="svc rv"><span class="num">05</span><div class="kanji">泥<small>DORO</small></div><h3>Análisis de lodos</h3><p>Alcantarillado urbano y municipal, desazolve, plantas potabilizadoras y de tratamiento.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/desinfeccion-de-pozos.html" class="svc rv"><span class="num">06</span><div class="kanji">井<small>IDO</small></div><h3>Desinfección de pozos</h3><p>Desinfección de obligación legal para pozos de uso público y agroindustrial cada tres años.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/residuos-peligrosos.html" class="svc rv"><span class="num">07</span><div class="kanji">危<small>KIKEN</small></div><h3>Análisis de residuos peligrosos</h3><p>Materiales CRIT (corrosivo, reactivo, inflamable y tóxico ambiental) e hidrocarburos (TPH’s) en suelo y agua.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/pruebas-rapidas.html" class="svc rv"><span class="num">08</span><div class="kanji">速<small>SOKU</small></div><h3>Alimentos por pruebas rápidas</h3><p>Control interno para empacadoras, frigoríficos y rastros de carne y vegetales, nacional y de exportación.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/medicion-de-volumen-y-flujos.html" class="svc rv"><span class="num">09</span><div class="kanji">流<small>NAGARE</small></div><h3>Medición de volumen y flujos</h3><p>Aforo de pozos y medición de flujos en ríos, canales y plantas de tratamiento.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/fraccionados-dqo.html" class="svc rv"><span class="num">10</span><div class="kanji">分<small>BUN</small></div><h3>Fraccionados DQO, fósforo y nitrógeno</h3><p>Estudio especializado para el diseño de plantas de tratamiento de aguas residuales.</p><span class="more">Ver más <i></i></span></a>
-      <a href="servicios/toxicidad-epa.html" class="svc rv"><span class="num">11</span><div class="kanji">毒<small>DOKU</small></div><h3>Tóxicos causantes de toxicidad</h3><p>Estudio basado en la guía de la EPA (1992) para efluentes industriales y municipales.</p><span class="more">Ver más <i></i></span></a>
-      <a href="contacto.html" class="svc cta rv"><span class="num" style="color:rgba(255,255,255,.5)">—</span><div class="kanji">問<small style="color:rgba(255,255,255,.5)">TOI</small></div><h3>¿No encuentras tu análisis?</h3><p>Cuéntanos qué necesitas y armamos una cotización a la medida de tu norma y tu proceso.</p><span class="more">Cotizar ahora <i></i></span></a>
+      <a href="servicios/analisis-de-aguas.html" class="svc rv">
+        <div class="part-1"><span class="kanji">水</span><span class="num">01</span><h3>Análisis de aguas</h3></div>
+        <div class="part-2"><p>Agua potable, purificada, hielo, pozos, residuales, albercas, spa y pruebas hidrostáticas.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/analisis-de-alimentos.html" class="svc rv">
+        <div class="part-1"><span class="kanji">食</span><span class="num">02</span><h3>Análisis de alimentos</h3></div>
+        <div class="part-2"><p>Materia prima, producto crudo y terminado, harinas, bebidas preparadas y envasadas.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/monitoreo-microbiologico.html" class="svc rv">
+        <div class="part-1"><span class="kanji">菌</span><span class="num">03</span><h3>Monitoreo microbiológico</h3></div>
+        <div class="part-2"><p>Análisis microbiológicos que contribuyen al aseguramiento de la inocuidad de tus productos.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/muestras-de-suelos.html" class="svc rv">
+        <div class="part-1"><span class="kanji">土</span><span class="num">04</span><h3>Análisis de suelos agrícolas</h3></div>
+        <div class="part-2"><p>Condición física, química y/o biológica de suelos agrícolas para mejorar tus cultivos.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/analisis-de-lodos.html" class="svc rv">
+        <div class="part-1"><span class="kanji">泥</span><span class="num">05</span><h3>Análisis de lodos</h3></div>
+        <div class="part-2"><p>Alcantarillado urbano y municipal, desazolve, plantas potabilizadoras y de tratamiento.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/desinfeccion-de-pozos.html" class="svc rv">
+        <div class="part-1"><span class="kanji">井</span><span class="num">06</span><h3>Desinfección de pozos</h3></div>
+        <div class="part-2"><p>Desinfección de obligación legal para pozos de uso público y agroindustrial cada tres años.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/residuos-peligrosos.html" class="svc rv">
+        <div class="part-1"><span class="kanji">危</span><span class="num">07</span><h3>Análisis de residuos peligrosos</h3></div>
+        <div class="part-2"><p>Materiales CRIT (corrosivo, reactivo, inflamable y tóxico ambiental) e hidrocarburos (TPH’s) en suelo y agua.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/pruebas-rapidas.html" class="svc rv">
+        <div class="part-1"><span class="kanji">速</span><span class="num">08</span><h3>Alimentos por pruebas rápidas</h3></div>
+        <div class="part-2"><p>Control interno para empacadoras, frigoríficos y rastros de carne y vegetales, nacional y de exportación.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/medicion-de-volumen-y-flujos.html" class="svc rv">
+        <div class="part-1"><span class="kanji">流</span><span class="num">09</span><h3>Medición de volumen y flujos</h3></div>
+        <div class="part-2"><p>Aforo de pozos y medición de flujos en ríos, canales y plantas de tratamiento.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/fraccionados-dqo.html" class="svc rv">
+        <div class="part-1"><span class="kanji">分</span><span class="num">10</span><h3>Fraccionados DQO, fósforo y nitrógeno</h3></div>
+        <div class="part-2"><p>Estudio especializado para el diseño de plantas de tratamiento de aguas residuales.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="servicios/toxicidad-epa.html" class="svc rv">
+        <div class="part-1"><span class="kanji">毒</span><span class="num">11</span><h3>Tóxicos causantes de toxicidad</h3></div>
+        <div class="part-2"><p>Estudio basado en la guía de la EPA (1992) para efluentes industriales y municipales.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver más</span></div>
+      </a>
+      <a href="contacto.html" class="svc svc-cta rv">
+        <div class="part-1"><img src="assets/logo-milai-blanco.png" alt="" class="cta-logo"><h3>¿No encuentras tu análisis?</h3></div>
+        <div class="part-2"><p>Cuéntanos qué necesitas y armamos una cotización a la medida de tu norma y tu proceso.</p><span class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M7 12h9m-3.5-3.5L16 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Cotizar ahora</span></div>
+      </a>
     </div>
   </div>
 </section>
@@ -128,9 +162,9 @@
       <a href="blog.html" class="btn btn-line">Ver todos los artículos →</a>
     </div>
     <div class="posts">
-      <a href="blog/analisis-de-fertilidad-del-suelo.html" class="post rv"><div class="thumb"><div class="circle"></div><div class="jp">土</div></div><div class="meta">Suelos</div><h3>Análisis de fertilidad del suelo: cómo mejorar tus cultivos desde la raíz</h3></a>
-      <a href="blog/que-es-el-analisis-de-lodos.html" class="post rv"><div class="thumb"><div class="circle" style="right:auto;left:12%;top:30%;width:36%"></div><div class="jp">泥</div></div><div class="meta">Aguas residuales</div><h3>¿Qué es el análisis de lodos y por qué es crucial en el tratamiento de aguas residuales?</h3></a>
-      <a href="blog/calidad-del-agua-en-ganado.html" class="post rv"><div class="thumb"><div class="circle" style="top:auto;bottom:-14%;right:30%;width:52%"></div><div class="jp">水</div></div><div class="meta">Agropecuario</div><h3>Efectos de la mala calidad del agua en la salud y productividad del ganado</h3></a>
+      <a href="blog/analisis-de-fertilidad-del-suelo.html" class="post rv"><div class="thumb"><img src="assets/blog/fertilidad-suelo.webp" alt="Campo agrícola con riego por aspersión" loading="lazy"><span class="jp">土</span></div><div class="meta">Suelos</div><h3>Análisis de fertilidad del suelo: cómo mejorar tus cultivos desde la raíz</h3></a>
+      <a href="blog/que-es-el-analisis-de-lodos.html" class="post rv"><div class="thumb"><img src="assets/blog/analisis-lodos.webp" alt="Muestra de lodo en frasco frente a planta de tratamiento" loading="lazy"><span class="jp">泥</span></div><div class="meta">Aguas residuales</div><h3>¿Qué es el análisis de lodos y por qué es crucial en el tratamiento de aguas residuales?</h3></a>
+      <a href="blog/calidad-del-agua-en-ganado.html" class="post rv"><div class="thumb"><img src="assets/blog/agua-ganado.webp" alt="Ganado bebiendo agua en un bebedero" loading="lazy"><span class="jp">水</span></div><div class="meta">Agropecuario</div><h3>Efectos de la mala calidad del agua en la salud y productividad del ganado</h3></a>
     </div>
   </div>
 </section>
